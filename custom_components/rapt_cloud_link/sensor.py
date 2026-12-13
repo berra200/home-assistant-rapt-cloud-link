@@ -1,6 +1,7 @@
 import logging
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorStateClass,
@@ -49,6 +50,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     for device_id, device in temperature_controller_coordinator.data.items():
         # name = device.get("name", f"Temperature Controller {device_id}")
         sensors.append(TemperatureControllerTemperatureSensor(temperature_controller_coordinator, device_id))
+
+    # Fermentation Chamber
+    fermentation_chamber_coordinator = hass.data[DOMAIN][entry.entry_id]["fermentation_chamber_coordinator"]
+    for device_id in (fermentation_chamber_coordinator.data or {}):
+        sensors.append(FermentationChamberTemperatureSensor(fermentation_chamber_coordinator, device_id))
+        sensors.append(FermentationChamberConnectionStateSensor(fermentation_chamber_coordinator, device_id))
+        sensors.append(FermentationChamberSignalSensor(fermentation_chamber_coordinator, device_id))
 
     # Add sensors if any
     if sensors:
@@ -242,6 +250,83 @@ class TemperatureControllerTemperatureSensor(BaseRaptSensor):
         device = self.coordinator.data.get(self._device_id)
         if device:
             return round(device.get("temperature"), 1)
+        return None
+
+
+# ---------------------
+# Fermentation Chamber
+# ---------------------
+class FermentationChamberTemperatureSensor(BaseRaptSensor):
+    """Fermentation Chamber Temperature Sensor."""
+
+    def __init__(self, coordinator, device_id: str):
+        super().__init__(
+            coordinator,
+            device_id,
+            model="Fermentation Chamber",
+            name_suffix="Temperature",
+            unique_suffix="temperature",
+            unit="°C",
+        )
+        self._attr_device_class = SensorDeviceClass.TEMPERATURE
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def unit_of_measurement(self):
+        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
+        return "°F" if unit == "F" else "°C"
+
+    @property
+    def native_value(self):
+        device = (self.coordinator.data or {}).get(self._device_id)
+        if device and device.get("temperature") is not None:
+            return round(device["temperature"], 1)
+        return None
+
+
+class FermentationChamberConnectionStateSensor(BaseRaptSensor):
+    """Fermentation Chamber Connection State Sensor."""
+
+    def __init__(self, coordinator, device_id: str):
+        super().__init__(
+            coordinator,
+            device_id,
+            model="Fermentation Chamber",
+            name_suffix="Connection",
+            unique_suffix="connection_state",
+        )
+        self._attr_device_class = SensorDeviceClass.ENUM
+        self._attr_options = ["Connected", "Disconnected"]
+
+    @property
+    def native_value(self):
+        device = (self.coordinator.data or {}).get(self._device_id)
+        if device:
+            return device.get("connectionState", "Disconnected")
+        return "Disconnected"
+
+
+class FermentationChamberSignalSensor(BaseRaptSensor):
+    """Fermentation Chamber Wi-Fi signal strength."""
+
+    def __init__(self, coordinator, device_id: str):
+        super().__init__(
+            coordinator,
+            device_id,
+            model="Fermentation Chamber",
+            name_suffix="Signal Strength",
+            unique_suffix="rssi",
+            unit="dBm",
+        )
+        self._attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self):
+        device = (self.coordinator.data or {}).get(self._device_id)
+        if device:
+            return device.get("rssi")
         return None
 
 

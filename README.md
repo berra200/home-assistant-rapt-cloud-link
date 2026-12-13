@@ -10,6 +10,7 @@ This is a custom integration for Home Assistant that connects to [RAPT Cloud](ht
 - Supports multiple device types including:
   - BrewZilla (temperature, heating, pump, etc.)
   - RAPT Pill (gravity, temperature, battery)
+  - RAPT Fermentation Chamber (temperature, target temperature, connection, signal strength)
   - Bonded devices (RAPT Bluethooth Thermometer)
 - Displays sensor values such as:
   - Temperature
