@@ -29,20 +29,34 @@ class FermentationChamberAPI:
             return await resp.json()
 
     async def set_target_temperature(self, device_id, temperature):
+        """Ask RAPT to change the chamber's target.
+
+        Returns (ok, retry_after): retry_after is the number of seconds to wait
+        before trying again when RAPT is rate limiting (HTTP 429), otherwise None.
+        """
         session = async_get_clientsession(self.hass)
         url = self._get_url(
             f"/FermentationChambers/SetTargetTemperature?fermentationChamberId={device_id}&target={temperature}"
         )
         async with session.post(url, headers=self._build_headers()) as resp:
+            if resp.status == 429:
+                try:
+                    retry_after = float(resp.headers.get("Retry-After", ""))
+                except ValueError:
+                    retry_after = 15.0
+                _LOGGER.warning(
+                    "RAPT is rate limiting requests; will retry setting the chamber target in %.0f s", retry_after
+                )
+                return False, retry_after
             if resp.status != 200:
                 _LOGGER.error(
                     "Setting fermentation chamber %s target to %s failed: HTTP %s",
                     device_id, temperature, resp.status,
                 )
-                return False
+                return False, None
             # The API answers 200 with a JSON boolean; "false" means it refused the change.
             body = (await resp.text()).strip().lower()
             if body == "false":
                 _LOGGER.error("RAPT refused target %s for fermentation chamber %s", temperature, device_id)
-                return False
-            return True
+                return False, None
+            return True, None

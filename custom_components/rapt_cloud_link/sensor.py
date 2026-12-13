@@ -55,6 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     fermentation_chamber_coordinator = hass.data[DOMAIN][entry.entry_id]["fermentation_chamber_coordinator"]
     for device_id in (fermentation_chamber_coordinator.data or {}):
         sensors.append(FermentationChamberTemperatureSensor(fermentation_chamber_coordinator, device_id))
+        sensors.append(FermentationChamberReportedTargetSensor(fermentation_chamber_coordinator, device_id))
         sensors.append(FermentationChamberConnectionStateSensor(fermentation_chamber_coordinator, device_id))
         sensors.append(FermentationChamberSignalSensor(fermentation_chamber_coordinator, device_id))
 
@@ -281,6 +282,35 @@ class FermentationChamberTemperatureSensor(BaseRaptSensor):
         device = (self.coordinator.data or {}).get(self._device_id)
         if device and device.get("temperature") is not None:
             return round(device["temperature"], 1)
+        return None
+
+
+class FermentationChamberReportedTargetSensor(BaseRaptSensor):
+    """The target temperature the chamber last reported (recorded, so it can be graphed)."""
+
+    def __init__(self, coordinator, device_id: str):
+        super().__init__(
+            coordinator,
+            device_id,
+            model="Fermentation Chamber",
+            name_suffix="Reported Target",
+            unique_suffix="reported_target",
+            unit="°C",
+        )
+        self._attr_device_class = SensorDeviceClass.TEMPERATURE
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_icon = "mdi:thermometer-check"
+
+    @property
+    def unit_of_measurement(self):
+        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
+        return "°F" if unit == "F" else "°C"
+
+    @property
+    def native_value(self):
+        device = (self.coordinator.data or {}).get(self._device_id)
+        if device and device.get("targetTemperature") is not None:
+            return round(device["targetTemperature"], 1)
         return None
 
 
