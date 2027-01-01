@@ -1,9 +1,21 @@
 # base.py
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.number import NumberEntity
 from homeassistant.components.switch import SwitchEntity
-from .const import DOMAIN
+from homeassistant.const import UnitOfTemperature
+from .const import CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT, DOMAIN
+
+
+def api_temperature_unit(coordinator):
+    """Return the unit the API uses, which is the one set in the RAPT account.
+
+    Entities pass the API's values on unchanged in this unit, in both directions,
+    and leave converting to the user's unit to Home Assistant.
+    """
+    unit = coordinator.entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
+    return UnitOfTemperature.FAHRENHEIT if unit == "F" else UnitOfTemperature.CELSIUS
 
 
 class BaseRaptEntity(CoordinatorEntity):
@@ -44,6 +56,15 @@ class BaseRaptSensor(BaseRaptEntity, SensorEntity):
         self._attr_name = f"{self._device_name} {name_suffix}"
         self._attr_unique_id = f"{device_id}_{unique_suffix}"
         self._attr_native_unit_of_measurement = unit
+
+
+class BaseRaptBinarySensor(BaseRaptEntity, BinarySensorEntity):
+    """Base class for RAPT binary sensors."""
+
+    def __init__(self, coordinator, device_id, name_suffix, unique_suffix, model="RAPT"):
+        super().__init__(coordinator, device_id, model=model)
+        self._attr_name = f"{self._device_name} {name_suffix}"
+        self._attr_unique_id = f"{device_id}_{unique_suffix}"
 
 
 class BaseRaptNumber(BaseRaptEntity, NumberEntity):

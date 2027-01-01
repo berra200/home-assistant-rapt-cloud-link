@@ -10,6 +10,7 @@ This is a custom integration for Home Assistant that connects to [RAPT Cloud](ht
 - Supports multiple device types including:
   - BrewZilla (temperature, heating, pump, etc.)
   - RAPT Pill (gravity, temperature, battery)
+  - RAPT Fermentation Chamber (temperature, target temperature, reported target, connection, signal strength)
   - Bonded devices (RAPT Bluethooth Thermometer)
 - Displays sensor values such as:
   - Temperature
@@ -18,6 +19,28 @@ This is a custom integration for Home Assistant that connects to [RAPT Cloud](ht
   - Target Temperature
   - Heating State
   - Pump State
+  - BrewZilla Profile and Profile Step: the name of the profile a BrewZilla is
+    running and of its active step, `unknown` when no profile session is
+    active. The step sensor carries the step number and count, control and end
+    types, duration (seconds, `Duration` steps only), target temperature, start
+    time and the next step's name as attributes.
+  - BrewZilla Profile Step End: when the active step's duration runs out, for
+    `Duration` steps counted from their start. The start is read from the
+    BrewZilla's telemetry once per step, so it survives a restart.
+  - BrewZilla Profile Session (binary): on while a profile session runs, with
+    the session's id, name and start as attributes. A session started from the
+    RAPT Brew app may run with no profile, leaving the Profile and Profile Step
+    sensors unknown, so this is where its name shows.
+  - BrewZilla At Target Temperature (binary): on while the temperature the
+    BrewZilla regulates on (its bonded probe, unless set to use its internal
+    sensor) is within its heating hysteresis of the target.
+  - Pill Profile, Profile Step and Profile Session: the same profile entities as
+    the BrewZilla's, for a Pill running a fermentation profile. The Profile
+    sensor of either also carries the session's estimated end, original and
+    final gravity, and the profile's alert texts as attributes.
+  - Pill Gravity Velocity, in points per day (one point is 0.001 SG), and Last
+    Activity, when the Pill last reported. The Pill Connection sensor now reads
+    `unknown` rather than `Disconnected`, as the API does not report it for Pills.
 - Control entities:
   - Heating switch
   - Pump switch
@@ -40,6 +63,7 @@ This is a custom integration for Home Assistant that connects to [RAPT Cloud](ht
 
 - You need an **API key** from RAPT Cloud (not just a password) to authenticate.
 - The integration automatically discovers your devices linked to your account.
+- Set the **temperature unit** to the one used in your RAPT account. Home Assistant converts to the unit you want to see. If it does not match, temperatures and targets will be wrong: remove the integration and add it again with the right unit.
 
 ## Upcoming Features
 
