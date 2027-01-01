@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to RAPT Cloud",
+        "data": {
+          "email": "Email",
+          "api_token": "API secret",
+          "temperature_unit": "Temperature unit in your RAPT account"
+        },
+        "data_description": {
+          "temperature_unit": "Must match the unit set in your RAPT account, not the one you want to see. Home Assistant converts to your own unit."
+        }
+      }
+    },
+    "error": {
+      "auth_failed": "Could not sign in to RAPT. Check your email and API secret."
+    }
+  }
+}
