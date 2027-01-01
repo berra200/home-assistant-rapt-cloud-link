@@ -63,6 +63,7 @@ This is a custom integration for Home Assistant that connects to [RAPT Cloud](ht
 
 - You need an **API key** from RAPT Cloud (not just a password) to authenticate.
 - The integration automatically discovers your devices linked to your account.
+- Set the **temperature unit** to the one used in your RAPT account. Home Assistant converts to the unit you want to see. If it does not match, temperatures and targets will be wrong: remove the integration and add it again with the right unit.
 
 ## Upcoming Features
 
