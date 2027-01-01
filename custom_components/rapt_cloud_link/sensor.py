@@ -7,10 +7,9 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
-from .const import BONDED_DEVICE_TYPES, CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT, DOMAIN
-from .base import BaseRaptSensor
+from .const import BONDED_DEVICE_TYPES, DOMAIN
+from .base import BaseRaptSensor, api_temperature_unit
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,15 +86,10 @@ class BrewZillaTemperatureSensor(BaseRaptSensor):
             model="BrewZilla",
             name_suffix="Temperature",
             unique_suffix="temperature",
-            unit="°C",
+            unit=api_temperature_unit(coordinator),
         )
         self._attr_device_class = SensorDeviceClass.TEMPERATURE
         self._attr_state_class = SensorStateClass.MEASUREMENT
-
-    @property
-    def unit_of_measurement(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return "°F" if unit == "F" else "°C"
 
     @property
     def native_value(self):
@@ -282,15 +276,10 @@ class HydrometerTemperatureSensor(BaseRaptSensor):
             model="Hydrometer",
             name_suffix="Temperature",
             unique_suffix="temperature",
-            unit="°C",
+            unit=api_temperature_unit(coordinator),
         )
         self._attr_device_class = SensorDeviceClass.TEMPERATURE
         self._attr_state_class = SensorStateClass.MEASUREMENT
-
-    @property
-    def unit_of_measurement(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return "°F" if unit == "F" else "°C"
 
     @property
     def native_value(self):
@@ -430,15 +419,10 @@ class TemperatureControllerTemperatureSensor(BaseRaptSensor):
             model="Temperature Controller",
             name_suffix="Temperature",
             unique_suffix="temperature",
-            unit="°C",
+            unit=api_temperature_unit(coordinator),
         )
         self._attr_device_class = SensorDeviceClass.TEMPERATURE
         self._attr_state_class = SensorStateClass.MEASUREMENT
-
-    @property
-    def unit_of_measurement(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return "°F" if unit == "F" else "°C"
 
     @property
     def native_value(self):
@@ -461,15 +445,10 @@ class FermentationChamberTemperatureSensor(BaseRaptSensor):
             model="Fermentation Chamber",
             name_suffix="Temperature",
             unique_suffix="temperature",
-            unit="°C",
+            unit=api_temperature_unit(coordinator),
         )
         self._attr_device_class = SensorDeviceClass.TEMPERATURE
         self._attr_state_class = SensorStateClass.MEASUREMENT
-
-    @property
-    def unit_of_measurement(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return "°F" if unit == "F" else "°C"
 
     @property
     def native_value(self):
@@ -489,16 +468,11 @@ class FermentationChamberReportedTargetSensor(BaseRaptSensor):
             model="Fermentation Chamber",
             name_suffix="Reported Target",
             unique_suffix="reported_target",
-            unit="°C",
+            unit=api_temperature_unit(coordinator),
         )
         self._attr_device_class = SensorDeviceClass.TEMPERATURE
         self._attr_state_class = SensorStateClass.MEASUREMENT
         self._attr_icon = "mdi:thermometer-check"
-
-    @property
-    def unit_of_measurement(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return "°F" if unit == "F" else "°C"
 
     @property
     def native_value(self):
@@ -569,15 +543,10 @@ class BondedDeviceTemperatureSensor(BaseRaptSensor):
             model=model,
             name_suffix="Temperature",
             unique_suffix="temperature",
-            unit="°C",
+            unit=api_temperature_unit(coordinator),
         )
         self._attr_device_class = SensorDeviceClass.TEMPERATURE
         self._attr_state_class = SensorStateClass.MEASUREMENT
-
-    @property
-    def unit_of_measurement(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return "°F" if unit == "F" else "°C"
 
     @property
     def native_value(self):

@@ -4,7 +4,18 @@ from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.number import NumberEntity
 from homeassistant.components.switch import SwitchEntity
-from .const import DOMAIN
+from homeassistant.const import UnitOfTemperature
+from .const import CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT, DOMAIN
+
+
+def api_temperature_unit(coordinator):
+    """Return the unit the API uses, which is the one set in the RAPT account.
+
+    Entities pass the API's values on unchanged in this unit, in both directions,
+    and leave converting to the user's unit to Home Assistant.
+    """
+    unit = coordinator.entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
+    return UnitOfTemperature.FAHRENHEIT if unit == "F" else UnitOfTemperature.CELSIUS
 
 
 class BaseRaptEntity(CoordinatorEntity):

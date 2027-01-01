@@ -2,12 +2,15 @@ import asyncio
 import logging
 from datetime import timedelta
 
+from homeassistant.components.number import NumberDeviceClass
+from homeassistant.const import UnitOfTemperature
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .api.fermentation_chamber_api import FermentationChamberAPI
-from .const import CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT,DOMAIN
-from .base import BaseRaptNumber
+from .const import DOMAIN
+from .base import BaseRaptNumber, api_temperature_unit
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,74 +89,49 @@ class BrewZillaPumpUtilization(BaseRaptNumber):
             self.async_write_ha_state()
 
 
-class BrewZillaTargetTemperature(BaseRaptNumber):
-    def __init__(self, coordinator, device_id):
+class TargetTemperatureNumber(BaseRaptNumber):
+    """Base class for target temperatures.
+
+    Values are in the API's unit. The temperature device class makes Home
+    Assistant convert them, and the limits, to and from the user's unit.
+    """
+
+    def __init__(self, coordinator, device_id, model, min_c, max_c):
+        unit = api_temperature_unit(coordinator)
         super().__init__(
             coordinator, device_id,
-            model="BrewZilla",
+            model=model,
             name_suffix="Target Temperature",
             unique_suffix="target_temperature",
-            unit="°C",
-            min_val=0.0,
-            max_val=110.0,
+            unit=unit,
+            min_val=TemperatureConverter.convert(min_c, UnitOfTemperature.CELSIUS, unit),
+            max_val=TemperatureConverter.convert(max_c, UnitOfTemperature.CELSIUS, unit),
             step=0.1,
             mode="box"
         )
+        self._attr_device_class = NumberDeviceClass.TEMPERATURE
 
-    @property
-    def native_unit_of_measurement(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return "°F" if unit == "F" else "°C"
     @property
     def native_value(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        value = self.coordinator.data.get(self._device_id, {}).get("targetTemperature", 20.0)
-
-        if(unit == "F"):
-            value = (value * 9/5) + 32
-            
-        return round(value, 1)
+        value = (self.coordinator.data or {}).get(self._device_id, {}).get("targetTemperature")
+        return round(value, 1) if value is not None else None
 
     async def async_set_native_value(self, value: float):
-        success = await self.coordinator.api.set_target_temperature(self._device_id, float(value))
+        target = round(float(value), 2)
+        success = await self.coordinator.api.set_target_temperature(self._device_id, target)
         if success and self._device_id in self.coordinator.data:
-            self.coordinator.data[self._device_id]["targetTemperature"] = float(value)
+            self.coordinator.data[self._device_id]["targetTemperature"] = target
             self.async_write_ha_state()
 
 
-class TemperatureControllerTargetTemperature(BaseRaptNumber):
+class BrewZillaTargetTemperature(TargetTemperatureNumber):
     def __init__(self, coordinator, device_id):
-        super().__init__(
-            coordinator, device_id,
-            model="Temperature Controller",
-            name_suffix="Target Temperature",
-            unique_suffix="target_temperature",
-            unit="°C",
-            min_val=-20.0,
-            max_val=120.0,
-            step=0.1,
-            mode="box"
-        )
+        super().__init__(coordinator, device_id, model="BrewZilla", min_c=0.0, max_c=110.0)
 
-    @property
-    def native_unit_of_measurement(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return "°F" if unit == "F" else "°C"
-    @property
-    def native_value(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        value = self.coordinator.data.get(self._device_id, {}).get("targetTemperature", 20.0)
 
-        if(unit == "F"):
-            value = (value * 9/5) + 32
-
-        return round(value, 1)
-
-    async def async_set_native_value(self, value: float):
-        success = await self.coordinator.api.set_target_temperature(self._device_id, float(value))
-        if success and self._device_id in self.coordinator.data:
-            self.coordinator.data[self._device_id]["targetTemperature"] = float(value)
-            self.async_write_ha_state()
+class TemperatureControllerTargetTemperature(TargetTemperatureNumber):
+    def __init__(self, coordinator, device_id):
+        super().__init__(coordinator, device_id, model="Temperature Controller", min_c=-20.0, max_c=120.0)
 
 
 # The chamber only reports to RAPT every telemetryFrequency seconds (900 by default), and RAPT's
@@ -163,64 +141,36 @@ CHAMBER_MAX_SEND_ATTEMPTS = 4
 CHAMBER_PENDING_TIMEOUT = timedelta(minutes=35)
 
 
-class FermentationChamberTargetTemperature(BaseRaptNumber):
-    """Fermentation Chamber target temperature (the API works in °C)."""
+class FermentationChamberTargetTemperature(TargetTemperatureNumber):
+    """Fermentation Chamber target temperature."""
 
     def __init__(self, coordinator, device_id):
+        super().__init__(coordinator, device_id, model="Fermentation Chamber", min_c=-10.0, max_c=40.0)
         device = (coordinator.data or {}).get(device_id, {})
-        min_c = device.get("minTargetTemperature")
-        max_c = device.get("maxTargetTemperature")
+        min_target = device.get("minTargetTemperature")
+        max_target = device.get("maxTargetTemperature")
         # The API reports 0 / 0 when no limits are set, so only use them when they form a real range.
-        if min_c is None or max_c is None or max_c <= min_c:
-            min_c, max_c = -10.0, 40.0
-        super().__init__(
-            coordinator, device_id,
-            model="Fermentation Chamber",
-            name_suffix="Target Temperature",
-            unique_suffix="target_temperature",
-            unit="°C",
-            min_val=float(min_c),
-            max_val=float(max_c),
-            step=0.1,
-            mode="box"
-        )
-        self._pending = None          # requested target in °C, not yet reported back by the chamber
+        if min_target is not None and max_target is not None and max_target > min_target:
+            self._attr_native_min_value = float(min_target)
+            self._attr_native_max_value = float(max_target)
+        self._pending = None          # requested target, not yet reported back by the chamber
         self._pending_since = None
         self._send_unsub = None
         self._sending = False
-
-    def _is_fahrenheit(self):
-        unit = self.coordinator.config_entry.data.get(CONF_TEMPERATURE_UNIT, DEFAULT_TEMPERATURE_UNIT)
-        return unit == "F"
-
-    def _to_display(self, celsius):
-        if celsius is None:
-            return None
-        return round(celsius * 9 / 5 + 32 if self._is_fahrenheit() else celsius, 1)
 
     def _reported(self):
         return (self.coordinator.data or {}).get(self._device_id, {}).get("targetTemperature")
 
     @property
-    def native_unit_of_measurement(self):
-        return "°F" if self._is_fahrenheit() else "°C"
-
-    @property
-    def native_min_value(self):
-        return self._to_display(self._attr_native_min_value)
-
-    @property
-    def native_max_value(self):
-        return self._to_display(self._attr_native_max_value)
-
-    @property
     def native_value(self):
-        return self._to_display(self._pending if self._pending is not None else self._reported())
+        value = self._pending if self._pending is not None else self._reported()
+        return round(value, 1) if value is not None else None
 
     @property
     def extra_state_attributes(self):
+        reported = self._reported()
         return {
-            "reported_target": self._to_display(self._reported()),
+            "reported_target": round(reported, 1) if reported is not None else None,
             "pending": self._pending is not None,
         }
 
@@ -231,15 +181,14 @@ class FermentationChamberTargetTemperature(BaseRaptNumber):
                 self._pending = None
             elif dt_util.utcnow() - self._pending_since > CHAMBER_PENDING_TIMEOUT:
                 _LOGGER.warning(
-                    "Fermentation chamber %s has not reported target %.1f °C after %s; showing the reported value again",
+                    "Fermentation chamber %s has not reported target %.1f after %s; showing the reported value again",
                     self._device_id, self._pending, CHAMBER_PENDING_TIMEOUT,
                 )
                 self._pending = None
         super()._handle_coordinator_update()
 
     async def async_set_native_value(self, value: float):
-        celsius = (float(value) - 32) * 5 / 9 if self._is_fahrenheit() else float(value)
-        self._pending = round(celsius, 2)
+        self._pending = round(float(value), 2)
         self._pending_since = dt_util.utcnow()
         self.async_write_ha_state()
         # Restart the quiet period: only the last value of a run of presses is sent.
@@ -258,14 +207,14 @@ class FermentationChamberTargetTemperature(BaseRaptNumber):
                 api = await self.coordinator._get_token_and_api(FermentationChamberAPI)
                 ok, retry_after = await api.set_target_temperature(self._device_id, target)
                 if ok:
-                    _LOGGER.info("Fermentation chamber %s target set to %.2f °C; waiting for the chamber to report it", self._device_id, target)
+                    _LOGGER.info("Fermentation chamber %s target set to %.2f; waiting for the chamber to report it", self._device_id, target)
                     return
                 if retry_after is None or attempt == CHAMBER_MAX_SEND_ATTEMPTS:
                     break
                 await asyncio.sleep(min(retry_after, 60) * attempt)
                 if self._pending != target:
                     return  # a newer value was requested meanwhile; its own send takes over
-            _LOGGER.error("Could not set fermentation chamber %s target to %.2f °C", self._device_id, target)
+            _LOGGER.error("Could not set fermentation chamber %s target to %.2f", self._device_id, target)
             if self._pending == target:
                 self._pending = None
                 self.async_write_ha_state()
