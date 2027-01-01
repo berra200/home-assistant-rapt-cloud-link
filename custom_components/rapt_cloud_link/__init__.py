@@ -5,6 +5,7 @@ from .coordinator.bonded_devices_coordinator import BondedDevicesDataUpdateCoord
 from .coordinator.brewzilla_coordinator import BrewZillaDataUpdateCoordinator
 from .coordinator.hydrometer_coordinator import HydrometerDataUpdateCoordinator
 from .coordinator.temperature_controller_coordinator import TemperatureControllerDataUpdateCoordinator
+from .coordinator.fermentation_chamber_coordinator import FermentationChamberDataUpdateCoordinator
 
 from .const import DOMAIN
 from .api.token_manager import TokenManager
@@ -32,6 +33,13 @@ async def async_setup_entry(hass, entry):
     await hydrometer_coordinator.async_config_entry_first_refresh()
     await temperature_controller_coordinator.async_config_entry_first_refresh()
 
+    # Fermentation chambers: a failure here must not stop the other device types loading,
+    # so use a plain refresh (no ConfigEntryNotReady) and let it retry on the next poll.
+    fermentation_chamber_coordinator = FermentationChamberDataUpdateCoordinator(hass, token_manager, update_interval, entry)
+    await fermentation_chamber_coordinator.async_refresh()
+    if not fermentation_chamber_coordinator.last_update_success:
+        _LOGGER.warning("Fermentation chambers could not be loaded; other RAPT devices are unaffected")
+
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
         "token_manager": token_manager,
@@ -39,6 +47,7 @@ async def async_setup_entry(hass, entry):
         "brewzilla_coordinator": brewzilla_coordinator,
         "hydrometer_coordinator": hydrometer_coordinator,
         "temperature_controller_coordinator": temperature_controller_coordinator,
+        "fermentation_chamber_coordinator": fermentation_chamber_coordinator,
     }
 
     entry.async_on_unload(entry.add_update_listener(update_listener))
